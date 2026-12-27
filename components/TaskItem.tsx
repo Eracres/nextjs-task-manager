@@ -42,7 +42,7 @@ export default function TaskItem({
   }
 
   return (
-    <motion.li
+    <motion.div
       layout
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
@@ -68,6 +68,7 @@ export default function TaskItem({
         <div className="flex items-start gap-3">
           <input
             type="checkbox"
+            aria-label={`Marcar "${task.title}" como ${task.completed ? "pendiente" : "completada"}`}
             checked={task.completed}
             onChange={() => onToggleTask(task.id)}
             className="mt-1 h-4 w-4 accent-purple-600"
@@ -110,7 +111,7 @@ export default function TaskItem({
                   : "mt-2 text-xs text-zinc-500"
               }
             >
-              Creada: {new Date(task.createdAt).toLocaleString()}
+              Creada: {new Date(task.createdAt).toLocaleString("es-ES")}
             </p>
           </div>
         </div>
@@ -163,6 +164,6 @@ export default function TaskItem({
           )}
         </div>
       </div>
-    </motion.li>
+    </motion.div>
   );
 }

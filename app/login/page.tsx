@@ -40,28 +40,34 @@ export default function LoginPage() {
 
         <form onSubmit={handleLogin} className="mt-6 space-y-4">
           <div>
-            <label className="mb-2 block text-sm text-white/80">Email</label>
+            <label htmlFor="email" className="mb-2 block text-sm text-white/80">Email</label>
             <input
+              id="email"
+              name="email"
               type="email"
+              autoComplete="email"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
-              className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none focus:border-purple-500"
+              className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30"
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm text-white/80">Contraseña</label>
+            <label htmlFor="password" className="mb-2 block text-sm text-white/80">Contraseña</label>
             <input
+              id="password"
+              name="password"
               type="password"
+              autoComplete="current-password"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               required
-              className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none focus:border-purple-500"
+              className="w-full rounded-xl border border-white/10 bg-black/30 px-4 py-3 text-white outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-500/30"
             />
           </div>
 
-          {message ? <p className="text-sm text-red-400">{message}</p> : null}
+          {message ? <p role="alert" className="text-sm text-red-400">{message}</p> : null}
 
           <button
             type="submit"

@@ -44,7 +44,7 @@ export default function MetricsDashboard({
   ];
 
   return (
-    <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section id="metrics" className="grid scroll-mt-24 gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => (
         <div
           key={card.label}

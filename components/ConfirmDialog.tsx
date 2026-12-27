@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 type ConfirmDialogProps = {
   title: string;
   description: string;
@@ -17,11 +19,20 @@ export default function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onCancel();
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onCancel]);
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-950 p-6 shadow-[0_0_30px_rgba(168,85,247,0.15)]">
-        <h2 className="text-xl font-semibold text-white">{title}</h2>
-        <p className="mt-3 text-sm leading-7 text-white/60">{description}</p>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-title" aria-describedby="confirm-dialog-description" className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-950 p-6 shadow-[0_0_30px_rgba(168,85,247,0.15)]">
+        <h2 id="confirm-dialog-title" className="text-xl font-semibold text-white">{title}</h2>
+        <p id="confirm-dialog-description" className="mt-3 text-sm leading-7 text-white/60">{description}</p>
 
         <div className="mt-6 flex justify-end gap-3">
           <button

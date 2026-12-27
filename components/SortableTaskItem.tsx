@@ -2,6 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { GripVertical } from "lucide-react";
 import TaskItem from "@/components/TaskItem";
 import type { Task } from "@/types/task";
 
@@ -44,17 +45,20 @@ export default function SortableTaskItem({
       style={style}
       className={isDragging ? "opacity-70" : ""}
     >
-      <div
+      <button
+        type="button"
         {...attributes}
         {...listeners}
+        aria-label={`Reordenar "${task.title}"`}
         className={
           isDark
-            ? "mb-2 cursor-grab rounded-lg border border-dashed border-white/10 px-3 py-2 text-xs text-white/40 active:cursor-grabbing"
-            : "mb-2 cursor-grab rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-xs text-zinc-500 active:cursor-grabbing"
+            ? "mb-2 flex cursor-grab items-center gap-2 rounded-lg border border-dashed border-white/10 px-3 py-2 text-xs text-white/40 transition hover:text-white/70 active:cursor-grabbing"
+            : "mb-2 flex cursor-grab items-center gap-2 rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-xs text-zinc-500 transition hover:text-zinc-700 active:cursor-grabbing"
         }
       >
+        <GripVertical size={14} aria-hidden="true" />
         Arrastra para reordenar
-      </div>
+      </button>
 
       <TaskItem
         task={task}

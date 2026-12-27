@@ -34,12 +34,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
   }
 
-  const body = await request.json();
-  const title = body.title?.trim();
+  let body: unknown;
+
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "JSON inválido" }, { status: 400 });
+  }
+
+  const rawTitle =
+    body && typeof body === "object"
+      ? (body as { title?: unknown }).title
+      : undefined;
+  const title = typeof rawTitle === "string" ? rawTitle.trim() : "";
 
   if (!title) {
     return NextResponse.json(
       { error: "El título es obligatorio" },
+      { status: 400 }
+    );
+  }
+
+  if (title.length > 200) {
+    return NextResponse.json(
+      { error: "El título no puede superar 200 caracteres" },
       { status: 400 }
     );
   }

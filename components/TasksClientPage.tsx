@@ -7,6 +7,7 @@ import MetricsDashboard from "@/components/MetricsDashboard";
 import TaskForm from "@/components/TaskForm";
 import TaskFilters, { type TaskFilter } from "@/components/TaskFilters";
 import TaskList from "@/components/TaskList";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import Toast from "@/components/Toast";
 import type { Task } from "@/types/task";
 
@@ -35,6 +36,8 @@ export default function TasksClientPage() {
   const [toastMessage, setToastMessage] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [confirmClearCompleted, setConfirmClearCompleted] = useState(false);
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("task-manager-theme") as
@@ -83,7 +86,7 @@ export default function TasksClientPage() {
       const data: TaskRow[] = await response.json();
       setTasks(data.map(mapTask));
     } catch (error) {
-      console.log("FETCH TASKS ERROR:", error);
+      console.error("FETCH TASKS ERROR:", error);
       showToast("Error al cargar tareas");
     } finally {
       setIsLoading(false);
@@ -107,7 +110,7 @@ export default function TasksClientPage() {
       setTasks((prev) => [...prev, mapTask(data)]);
       showToast("Tarea creada correctamente");
     } catch (error) {
-      console.log("ADD TASK ERROR:", error);
+      console.error("ADD TASK ERROR:", error);
       showToast("No se pudo crear la tarea");
     }
   }
@@ -134,12 +137,12 @@ export default function TasksClientPage() {
         prev.map((task) => (task.id === id ? mapTask(data) : task))
       );
     } catch (error) {
-      console.log("TOGGLE TASK ERROR:", error);
+      console.error("TOGGLE TASK ERROR:", error);
       showToast("No se pudo actualizar la tarea");
     }
   }
 
-  async function handleDeleteTask(id: string) {
+  async function performDeleteTask(id: string) {
     try {
       const response = await fetch(`/api/tasks/${id}`, {
         method: "DELETE",
@@ -153,7 +156,7 @@ export default function TasksClientPage() {
       setTasks((prev) => prev.filter((task) => task.id !== id));
       showToast("Tarea eliminada");
     } catch (error) {
-      console.log("DELETE TASK ERROR:", error);
+      console.error("DELETE TASK ERROR:", error);
       showToast("No se pudo eliminar la tarea");
     }
   }
@@ -179,12 +182,12 @@ export default function TasksClientPage() {
 
       showToast("Tarea actualizada");
     } catch (error) {
-      console.log("EDIT TASK ERROR:", error);
+      console.error("EDIT TASK ERROR:", error);
       showToast("No se pudo actualizar la tarea");
     }
   }
 
-  async function handleClearCompleted() {
+  async function performClearCompleted() {
     try {
       const response = await fetch("/api/tasks/completed", {
         method: "DELETE",
@@ -198,7 +201,7 @@ export default function TasksClientPage() {
       setTasks((prev) => prev.filter((task) => !task.completed));
       showToast("Tareas completadas eliminadas");
     } catch (error) {
-      console.log("CLEAR COMPLETED ERROR:", error);
+      console.error("CLEAR COMPLETED ERROR:", error);
       showToast("No se pudieron eliminar las completadas");
     }
   }
@@ -234,7 +237,7 @@ export default function TasksClientPage() {
         throw new Error("No se pudo guardar el nuevo orden");
       }
     } catch (error) {
-      console.log("REORDER TASKS ERROR:", error);
+      console.error("REORDER TASKS ERROR:", error);
       showToast("No se pudo guardar el nuevo orden");
       fetchTasks();
     }
@@ -273,7 +276,7 @@ export default function TasksClientPage() {
 
           <main className="px-4 py-8 md:px-8">
             <div className="mx-auto max-w-5xl space-y-8">
-              <section>
+              <section id="dashboard" className="scroll-mt-24">
                 <h1 className="text-4xl font-bold tracking-tight">
                   Task Manager Pro
                 </h1>
@@ -296,13 +299,13 @@ export default function TasksClientPage() {
                 theme={theme}
               />
 
-              <section className="space-y-6">
+              <section id="tasks" className="scroll-mt-24 space-y-6">
                 <TaskForm onAddTask={handleAddTask} theme={theme} />
 
                 <TaskFilters
                   currentFilter={filter}
                   onChangeFilter={setFilter}
-                  onClearCompleted={handleClearCompleted}
+                  onClearCompleted={() => setConfirmClearCompleted(true)}
                   hasCompletedTasks={completedTasks > 0}
                   theme={theme}
                 />
@@ -321,7 +324,7 @@ export default function TasksClientPage() {
                   <TaskList
                     tasks={filteredTasks}
                     onToggleTask={handleToggleTask}
-                    onDeleteTask={handleDeleteTask}
+                    onDeleteTask={setPendingDeleteId}
                     onEditTask={handleEditTask}
                     onReorderTasks={handleReorderTasks}
                     theme={theme}
@@ -332,6 +335,33 @@ export default function TasksClientPage() {
           </main>
         </div>
       </div>
+
+      {pendingDeleteId ? (
+        <ConfirmDialog
+          title="Eliminar tarea"
+          description="Esta acción no se puede deshacer. ¿Quieres eliminar esta tarea?"
+          confirmText="Eliminar"
+          onCancel={() => setPendingDeleteId(null)}
+          onConfirm={() => {
+            const id = pendingDeleteId;
+            setPendingDeleteId(null);
+            void performDeleteTask(id);
+          }}
+        />
+      ) : null}
+
+      {confirmClearCompleted ? (
+        <ConfirmDialog
+          title="Vaciar completadas"
+          description="Se eliminarán todas tus tareas completadas. Esta acción no se puede deshacer."
+          confirmText="Vaciar"
+          onCancel={() => setConfirmClearCompleted(false)}
+          onConfirm={() => {
+            setConfirmClearCompleted(false);
+            void performClearCompleted();
+          }}
+        />
+      ) : null}
 
       <Toast message={toastMessage} isVisible={Boolean(toastMessage)} />
     </>

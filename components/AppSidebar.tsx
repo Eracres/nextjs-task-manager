@@ -52,7 +52,7 @@ export default function AppSidebar({
 
       <nav className="mt-10 space-y-2">
         <Link
-          href="/"
+          href="#dashboard"
           className={
             isDark
               ? "flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10 hover:text-white"
@@ -63,8 +63,8 @@ export default function AppSidebar({
           Dashboard
         </Link>
 
-        <button
-          type="button"
+        <Link
+          href="#tasks"
           className={
             isDark
               ? "flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10 hover:text-white"
@@ -73,10 +73,10 @@ export default function AppSidebar({
         >
           <CheckSquare size={18} />
           Tareas
-        </button>
+        </Link>
 
-        <button
-          type="button"
+        <Link
+          href="#metrics"
           className={
             isDark
               ? "flex w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white/80 transition hover:bg-white/10 hover:text-white"
@@ -85,7 +85,7 @@ export default function AppSidebar({
         >
           <BarChart3 size={18} />
           Métricas
-        </button>
+        </Link>
       </nav>
 
       <div className="mt-10">

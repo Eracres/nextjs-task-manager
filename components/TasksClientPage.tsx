@@ -3,31 +3,70 @@
 import { useEffect, useMemo, useState } from "react";
 import { arrayMove } from "@dnd-kit/sortable";
 import AppSidebar from "@/components/AppSidebar";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import MetricsDashboard from "@/components/MetricsDashboard";
 import TaskForm from "@/components/TaskForm";
 import TaskFilters, { type TaskFilter } from "@/components/TaskFilters";
 import TaskList from "@/components/TaskList";
-import ConfirmDialog from "@/components/ConfirmDialog";
 import Toast from "@/components/Toast";
 import type { Task } from "@/types/task";
 
-type TaskRow = {
-  id: string;
-  title: string;
-  completed: boolean;
-  created_at?: string;
-  createdAt?: string;
-  position?: number;
-};
+const TASKS_STORAGE_KEY = "task-manager-demo-tasks-v1";
+const THEME_STORAGE_KEY = "task-manager-theme";
 
-function mapTask(row: TaskRow): Task {
-  return {
-    id: row.id,
-    title: row.title,
-    completed: row.completed,
-    createdAt: row.created_at ?? row.createdAt ?? new Date().toISOString(),
-    position: row.position ?? 0,
-  };
+function createId() {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function createSeedTasks(): Task[] {
+  const now = new Date().toISOString();
+
+  return [
+    {
+      id: createId(),
+      title: "Explorar la demo de Task Manager Pro",
+      completed: true,
+      createdAt: now,
+      position: 0,
+    },
+    {
+      id: createId(),
+      title: "Crear una tarea nueva",
+      completed: false,
+      createdAt: now,
+      position: 1,
+    },
+    {
+      id: createId(),
+      title: "Arrastrar tareas para reordenarlas",
+      completed: false,
+      createdAt: now,
+      position: 2,
+    },
+    {
+      id: createId(),
+      title: "Probar el tema claro y oscuro",
+      completed: false,
+      createdAt: now,
+      position: 3,
+    },
+  ];
+}
+
+function isTask(value: unknown): value is Task {
+  if (!value || typeof value !== "object") return false;
+
+  const task = value as Partial<Task>;
+  return (
+    typeof task.id === "string" &&
+    typeof task.title === "string" &&
+    typeof task.completed === "boolean" &&
+    typeof task.createdAt === "string"
+  );
 }
 
 export default function TasksClientPage() {
@@ -40,23 +79,36 @@ export default function TasksClientPage() {
   const [confirmClearCompleted, setConfirmClearCompleted] = useState(false);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem("task-manager-theme") as
-      | "dark"
-      | "light"
-      | null;
-
-    if (savedTheme) {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === "dark" || savedTheme === "light") {
       setTheme(savedTheme);
+    }
+
+    try {
+      const savedTasks = localStorage.getItem(TASKS_STORAGE_KEY);
+
+      if (savedTasks) {
+        const parsed: unknown = JSON.parse(savedTasks);
+        setTasks(Array.isArray(parsed) ? parsed.filter(isTask) : createSeedTasks());
+      } else {
+        setTasks(createSeedTasks());
+      }
+    } catch (error) {
+      console.error("LOAD LOCAL TASKS ERROR:", error);
+      setTasks(createSeedTasks());
+    } finally {
+      setIsLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("task-manager-theme", theme);
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
   }, [theme]);
 
   useEffect(() => {
-    fetchTasks();
-  }, []);
+    if (isLoading) return;
+    localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
+  }, [isLoading, tasks]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -66,181 +118,70 @@ export default function TasksClientPage() {
   }, [toastMessage]);
 
   function toggleTheme() {
-    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+    setTheme((previous) => (previous === "dark" ? "light" : "dark"));
   }
 
-  function showToast(message: string) {
-    setToastMessage(message);
+  function handleAddTask(title: string) {
+    setTasks((previous) => [
+      ...previous,
+      {
+        id: createId(),
+        title,
+        completed: false,
+        createdAt: new Date().toISOString(),
+        position: previous.length,
+      },
+    ]);
+    setToastMessage("Tarea creada correctamente");
   }
 
-  async function fetchTasks() {
-    try {
-      setIsLoading(true);
-      const response = await fetch("/api/tasks", { cache: "no-store" });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Error al cargar tareas");
-      }
-
-      const data: TaskRow[] = await response.json();
-      setTasks(data.map(mapTask));
-    } catch (error) {
-      console.error("FETCH TASKS ERROR:", error);
-      showToast("Error al cargar tareas");
-    } finally {
-      setIsLoading(false);
-    }
+  function handleToggleTask(id: string) {
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === id ? { ...task, completed: !task.completed } : task
+      )
+    );
   }
 
-  async function handleAddTask(title: string) {
-    try {
-      const response = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Error al crear");
-      }
-
-      const data: TaskRow = await response.json();
-      setTasks((prev) => [...prev, mapTask(data)]);
-      showToast("Tarea creada correctamente");
-    } catch (error) {
-      console.error("ADD TASK ERROR:", error);
-      showToast("No se pudo crear la tarea");
-    }
+  function performDeleteTask(id: string) {
+    setTasks((previous) =>
+      previous
+        .filter((task) => task.id !== id)
+        .map((task, index) => ({ ...task, position: index }))
+    );
+    setToastMessage("Tarea eliminada");
   }
 
-  async function handleToggleTask(id: string) {
-    const currentTask = tasks.find((task) => task.id === id);
-    if (!currentTask) return;
-
-    try {
-      const response = await fetch(`/api/tasks/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ completed: !currentTask.completed }),
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Error al actualizar");
-      }
-
-      const data: TaskRow = await response.json();
-
-      setTasks((prev) =>
-        prev.map((task) => (task.id === id ? mapTask(data) : task))
-      );
-    } catch (error) {
-      console.error("TOGGLE TASK ERROR:", error);
-      showToast("No se pudo actualizar la tarea");
-    }
+  function handleEditTask(id: string, newTitle: string) {
+    setTasks((previous) =>
+      previous.map((task) =>
+        task.id === id ? { ...task, title: newTitle } : task
+      )
+    );
+    setToastMessage("Tarea actualizada");
   }
 
-  async function performDeleteTask(id: string) {
-    try {
-      const response = await fetch(`/api/tasks/${id}`, {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Error al borrar");
-      }
-
-      setTasks((prev) => prev.filter((task) => task.id !== id));
-      showToast("Tarea eliminada");
-    } catch (error) {
-      console.error("DELETE TASK ERROR:", error);
-      showToast("No se pudo eliminar la tarea");
-    }
+  function performClearCompleted() {
+    setTasks((previous) =>
+      previous
+        .filter((task) => !task.completed)
+        .map((task, index) => ({ ...task, position: index }))
+    );
+    setToastMessage("Tareas completadas eliminadas");
   }
 
-  async function handleEditTask(id: string, newTitle: string) {
-    try {
-      const response = await fetch(`/api/tasks/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title: newTitle }),
-      });
+  function handleReorderTasks(activeId: string, overId: string) {
+    setTasks((previous) => {
+      const oldIndex = previous.findIndex((task) => task.id === activeId);
+      const newIndex = previous.findIndex((task) => task.id === overId);
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Error al editar");
-      }
+      if (oldIndex === -1 || newIndex === -1) return previous;
 
-      const data: TaskRow = await response.json();
-
-      setTasks((prev) =>
-        prev.map((task) => (task.id === id ? mapTask(data) : task))
-      );
-
-      showToast("Tarea actualizada");
-    } catch (error) {
-      console.error("EDIT TASK ERROR:", error);
-      showToast("No se pudo actualizar la tarea");
-    }
-  }
-
-  async function performClearCompleted() {
-    try {
-      const response = await fetch("/api/tasks/completed", {
-        method: "DELETE",
-      });
-
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || "Error al limpiar");
-      }
-
-      setTasks((prev) => prev.filter((task) => !task.completed));
-      showToast("Tareas completadas eliminadas");
-    } catch (error) {
-      console.error("CLEAR COMPLETED ERROR:", error);
-      showToast("No se pudieron eliminar las completadas");
-    }
-  }
-
-  async function handleReorderTasks(activeId: string, overId: string) {
-    const oldIndex = tasks.findIndex((task) => task.id === activeId);
-    const newIndex = tasks.findIndex((task) => task.id === overId);
-
-    if (oldIndex === -1 || newIndex === -1) return;
-
-    const reordered = arrayMove(tasks, oldIndex, newIndex).map((task, index) => ({
-      ...task,
-      position: index,
-    }));
-
-    setTasks(reordered);
-
-    try {
-      const response = await fetch("/api/tasks/reorder", {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          updates: reordered.map((task) => ({
-            id: task.id,
-            position: task.position ?? 0,
-          })),
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("No se pudo guardar el nuevo orden");
-      }
-    } catch (error) {
-      console.error("REORDER TASKS ERROR:", error);
-      showToast("No se pudo guardar el nuevo orden");
-      fetchTasks();
-    }
+      return arrayMove(previous, oldIndex, newIndex).map((task, index) => ({
+        ...task,
+        position: index,
+      }));
+    });
   }
 
   const filteredTasks = useMemo(() => {
@@ -277,7 +218,16 @@ export default function TasksClientPage() {
           <main className="px-4 py-8 md:px-8">
             <div className="mx-auto max-w-5xl space-y-8">
               <section id="dashboard" className="scroll-mt-24">
-                <h1 className="text-4xl font-bold tracking-tight">
+                <p
+                  className={
+                    isDark
+                      ? "inline-flex rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-xs font-medium text-emerald-200"
+                      : "inline-flex rounded-full border border-emerald-600/25 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700"
+                  }
+                >
+                  Demo local · Sin registro
+                </p>
+                <h1 className="mt-4 text-4xl font-bold tracking-tight">
                   Task Manager Pro
                 </h1>
 
@@ -288,7 +238,9 @@ export default function TasksClientPage() {
                       : "mt-3 text-sm text-zinc-600"
                   }
                 >
-                  Gestiona tus tareas, analiza tu progreso y trabaja con una interfaz más profesional.
+                  Gestiona tus tareas, analiza tu progreso y trabaja con una
+                  interfaz más profesional. Tus cambios se guardan en este
+                  navegador.
                 </p>
               </section>
 
@@ -345,7 +297,7 @@ export default function TasksClientPage() {
           onConfirm={() => {
             const id = pendingDeleteId;
             setPendingDeleteId(null);
-            void performDeleteTask(id);
+            performDeleteTask(id);
           }}
         />
       ) : null}
@@ -358,7 +310,7 @@ export default function TasksClientPage() {
           onCancel={() => setConfirmClearCompleted(false)}
           onConfirm={() => {
             setConfirmClearCompleted(false);
-            void performClearCompleted();
+            performClearCompleted();
           }}
         />
       ) : null}
